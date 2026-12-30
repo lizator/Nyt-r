@@ -35,6 +35,24 @@ button:focus-visible {
   outline-offset: 4px;
 }
 
+.current-time {
+  position: fixed;
+  z-index: 4;
+  top: 16px;
+  right: clamp(20px, 5vw, 56px);
+  padding: 8px 12px;
+  border: 1px solid var(--yellow);
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+
+.current-time[hidden] {
+  display: none;
+}
+
 .screen {
   width: min(1120px, 100%);
   min-height: 100vh;

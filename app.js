@@ -34,10 +34,10 @@ const acePage = {
 };
 
 const twoPage = {
-  title: "Vælg 1",
-  image: "pick_1.jpeg",
-  alt: "Vælg 1",
+  image: "allInThisTogether.gif",
+  alt: "All in this together",
   nextPage: "memes/danish",
+  pageClass: "together-screen",
 };
 
 const threePage = {
@@ -187,9 +187,23 @@ const mandarinPage = {
 };
 
 const app = document.querySelector("#app");
+const currentTime = document.querySelector("#current-time");
+const cardSlideSound = new Audio("sounds/Game Changer Slide Sound.wav");
 let panicCountdownTimer = null;
 let queenStreak = 0;
 const houseRulesStorageKey = "game-changer-house-rules";
+
+function updateCurrentTime() {
+  const now = new Date();
+  currentTime.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+function playCardSlideSound() {
+  cardSlideSound.currentTime = 0;
+  cardSlideSound.play().catch((error) => {
+    console.error("Could not play the card selection sound.", error);
+  });
+}
 
 function setPage(page) {
   stopPanicCountdown();
@@ -284,6 +298,15 @@ function renderIntro() {
     overlay.showModal();
     note.hidden = true;
     video.muted = false;
+    if (typeof video.requestFullscreen === "function") {
+      video.requestFullscreen().catch(() => {
+        note.hidden = false;
+        note.textContent = "Fuld skærm kunne ikke aktiveres. Brug videoens fuldskærmsknap.";
+      });
+    } else {
+      note.hidden = false;
+      note.textContent = "Fuld skærm understøttes ikke. Brug videoens fuldskærmsknap.";
+    }
     try {
       await video.play();
     } catch {
@@ -293,7 +316,23 @@ function renderIntro() {
   });
 
   closeButton.addEventListener("click", () => overlay.close());
-  overlay.addEventListener("close", () => video.pause());
+  overlay.addEventListener("close", () => {
+    video.pause();
+    if (document.fullscreenElement === video) {
+      document.exitFullscreen().catch(() => {
+        note.hidden = false;
+        note.textContent = "Tryk Esc for at afslutte fuld skærm.";
+      });
+    }
+  });
+  video.addEventListener("ended", () => {
+    if (document.fullscreenElement === video) {
+      document.exitFullscreen().catch(() => {
+        note.hidden = false;
+        note.textContent = "Tryk Esc for at afslutte fuld skærm.";
+      });
+    }
+  });
   continueButton.addEventListener("click", () => {
     video.pause();
     overlay.close();
@@ -345,9 +384,12 @@ function renderHub() {
   app.querySelectorAll("[data-page]").forEach((button) => {
     button.addEventListener("click", () => {
       const [type, id] = button.dataset.page.split("/");
-      if (type === "card" && id !== "joker") {
-        selectCard(id);
-        return;
+      if (type === "card") {
+        playCardSlideSound();
+        if (id !== "joker") {
+          selectCard(id);
+          return;
+        }
       }
       setPage(button.dataset.page);
     });
@@ -391,7 +433,12 @@ function renderJokerMinigames() {
   `;
 
   app.querySelectorAll("[data-page]").forEach((button) => {
-    button.addEventListener("click", () => setPage(button.dataset.page));
+    button.addEventListener("click", () => {
+      if (button.classList.contains("minigame-choice")) {
+        playCardSlideSound();
+      }
+      setPage(button.dataset.page);
+    });
   });
 }
 
@@ -512,20 +559,33 @@ function renderQueenPage() {
   `;
 
   app.querySelectorAll("[data-card-select]").forEach((button) => {
-    button.addEventListener("click", () => selectQueenCard(button.dataset.cardSelect));
+    button.addEventListener("click", () => {
+      playCardSlideSound();
+      selectQueenCard(button.dataset.cardSelect);
+    });
   });
   app.querySelector(".back-button").addEventListener("click", () => setPage("hub"));
 }
 
 function renderDbaQuiz() {
+  const dbaItems = [
+    { image: "popcorn.png", alt: "Popcorn", price: "175 kr." },
+    { image: "pc.png", alt: "PC", price: "23500 kr." },
+    { image: "flexi.png", alt: "Flexi", price: "500 kr." },
+    { image: "elg.png", alt: "Elg", price: "125 kr." },
+    { image: "skeletor.png", alt: "Skeletor", price: "899 kr." },
+    { image: "manual.png", alt: "Manual", price: "60 kr." },
+  ];
+
   app.innerHTML = `
     <section class="screen minigame-screen dba-screen">
       <h1>DBA-quiz</h1>
       <img class="minigame-image dba-image" src="images/rich.webp" alt="Rig person med penge">
       <nav class="dba-list" aria-label="Vælg en DBA-vare">
-        ${Array.from({ length: 6 }, (_, index) => index + 1).map((number) => `
-          <button class="dba-number" type="button" data-item="${number}">${number}</button>
-        `).join("")}
+        ${dbaItems.map((_, index) => {
+          const number = index + 1;
+          return `<button class="dba-number" type="button" data-item="${number}">${number}</button>`;
+        }).join("")}
       </nav>
       <button class="back-button" type="button" data-page="hub">← Tilbage til spilhub</button>
     </section>
@@ -542,11 +602,17 @@ function renderDbaQuiz() {
 
   const dialog = app.querySelector("#dba-dialog");
   const dialogTitle = app.querySelector("#dba-dialog-title");
+  const popupImage = app.querySelector(".dba-popup-image");
   const price = app.querySelector("#dba-price");
 
   app.querySelectorAll("[data-item]").forEach((button) => {
     button.addEventListener("click", () => {
+      playCardSlideSound();
+      const item = dbaItems[Number(button.dataset.item) - 1];
       dialogTitle.textContent = `DBA-vare ${button.dataset.item}`;
+      popupImage.src = `images/${item.image}`;
+      popupImage.alt = item.alt;
+      price.textContent = item.price;
       price.hidden = true;
       dialog.showModal();
     });
@@ -597,6 +663,7 @@ function renderDanishMemes() {
 
   app.querySelectorAll("[data-meme]").forEach((button) => {
     button.addEventListener("click", () => {
+      playCardSlideSound();
       const number = button.dataset.meme;
       const questionFile = `${videoFolder}/meme-${number}-question.mp4`;
 
@@ -692,6 +759,10 @@ function renderPanicCountdown() {
 function render() {
   stopPanicCountdown();
   const route = window.location.hash.slice(1);
+  currentTime.hidden = !route || route === "start";
+  if (!currentTime.hidden) {
+    updateCurrentTime();
+  }
   if (!route || route === "start") {
     renderIntro();
     return;
@@ -823,6 +894,32 @@ function render() {
   if (type === "extra") {
     const game = extraGames.find((item) => item.id === id);
     if (game) {
+      if (game.id === "circle-break") {
+        renderMinigame({
+          title: "Julemanden har en glemt en gave til dig",
+          image: "jul.jpg",
+          alt: "Julemanden med en gave",
+        });
+        return;
+      }
+      if (game.id === "fallen-pile") {
+        renderMinigame({
+          title: "Det gør ondt at dumme sig",
+          image: "iPaid.jpg",
+          alt: "iPaid",
+          description: "Giv 2 point til alle modspillere",
+        });
+        return;
+      }
+      if (game.id === "end-game") {
+        renderMinigame({
+          title: "Tank you for to plai mah ghæme",
+          image: "end.jpeg",
+          alt: "Afslutning på spillet",
+          description: "Hvem vinder?",
+        });
+        return;
+      }
       renderPlaceholder(game.name, "Ekstra spil");
       return;
     }
@@ -830,5 +927,6 @@ function render() {
   setPage("start");
 }
 
+window.setInterval(updateCurrentTime, 1000);
 window.addEventListener("hashchange", render);
 render();
